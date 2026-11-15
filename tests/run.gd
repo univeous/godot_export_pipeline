@@ -3,6 +3,8 @@ extends SceneTree
 ##   godot --headless --path . -s tests/run.gd
 ## Prints each failure and "export_pipeline: N checks, M failed"; exits 1 on any failure.
 
+const PipelineDefaults := preload("res://addons/export_pipeline/pipeline_defaults.gd")
+
 var _checks := 0
 var _failed := 0
 
@@ -48,6 +50,19 @@ func _build_profile_lint() -> void:
 	var why := BuildProfileLint.left_out({"disabled_classes": ["Curve3D"], "disabled_build_options": {"disable_3d": true}},
 		["Curve3D", "MeshInstance3D", "Label"])
 	_check(why == {"Curve3D": "disabled_classes", "MeshInstance3D": "disable_3d"}, "left_out says why, a kept class absent: %s" % [why])
+	# a class of the engine's 3D side that is no Node3D — a primitive mesh, a 3D material — is left out by disable_3d
+	# too, whatever the class list keeps; a mesh of the 2D side is not
+	_check(Array(PipelineDefaults.class_disable_conflicts("QuadMesh")).has("disable_3d")
+		and Array(PipelineDefaults.class_disable_conflicts("StandardMaterial3D")).has("disable_3d")
+		and Array(PipelineDefaults.class_disable_conflicts("Curve3D")).has("disable_3d")
+		and not Array(PipelineDefaults.class_disable_conflicts("ArrayMesh")).has("disable_3d")
+		and not Array(PipelineDefaults.class_disable_conflicts("MultiMeshInstance2D")).has("disable_3d")
+		and not Array(PipelineDefaults.class_disable_conflicts("MultiMesh")).has("disable_3d"),
+		"disable_3d compiles out the 3D side's resources too (QuadMesh, StandardMaterial3D, Curve3D), not the 2D side's meshes")
+	var only := PipelineDefaults.ONLY_WITH_3D
+	var known := only.filter(func(c: String) -> bool: return ClassDB.class_exists(c))
+	_check(only.size() > 100 and known.size() == only.size() and only.has("Node3D") and only.has("PrimitiveMesh") and not only.has("Mesh"),
+		"ONLY_WITH_3D: every name of it is a class of this engine (%d of %d), the 3D nodes and the primitive meshes among them, Mesh itself not" % [known.size(), only.size()])
 
 
 ## build_profile_gen reads a script's classes as BuildProfileLint does: its code's, not its comments' or its strings' — a
