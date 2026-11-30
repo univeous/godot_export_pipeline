@@ -47,6 +47,16 @@ func _build_profile_lint() -> void:
 	_check(lines.size() == 6, "nothing else: a kept class, a comment, a string, an editor plugin left alone: %s" % [lines])
 	_check(stats.read == 2, "the editor plugin not read, the rest read: %s" % [stats])
 	_check(BuildProfileLint.left_out_uses([dir + "/game"], dir + "/none.build").is_empty(), "no profile, nothing to find")
+	# a script the export leaves out (the analyzer's unused) never meets the trimmed engine: skipped, the rest judged
+	_write(dir + "/export_report.json", JSON.stringify({"unused": [dir + "/game/sub/kind.gd", dir + "/elsewhere.gd"]}))
+	var unshipped := BuildProfileLint.unshipped(false, dir + "/export_report.json")
+	var skip_stats := {}
+	var shipped := Array(BuildProfileLint.left_out_uses([dir + "/game"], dir + "/engine.build", skip_stats, unshipped)).map(
+		func(f: String) -> String: return f.trim_prefix(dir + "/game/"))
+	_check(unshipped.size() == 2 and shipped.size() == 3 and shipped.all(func(l: String) -> bool: return l.begins_with("uses.gd:"))
+		and skip_stats.get("skipped", 0) == 1 and skip_stats.get("read", 0) == 1,
+		"an unshipped script skipped, the shipped one still judged: %s %s" % [shipped, skip_stats])
+	_check(BuildProfileLint.unshipped(false, dir + "/no_report.json").is_empty(), "no report: nothing skipped")
 	var why := BuildProfileLint.left_out({"disabled_classes": ["Curve3D"], "disabled_build_options": {"disable_3d": true}},
 		["Curve3D", "MeshInstance3D", "Label"])
 	_check(why == {"Curve3D": "disabled_classes", "MeshInstance3D": "disable_3d"}, "left_out says why, a kept class absent: %s" % [why])

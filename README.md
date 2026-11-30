@@ -143,7 +143,7 @@ By default the plugin analyzes again before every export, then:
 
 Always test a custom template. Export the PCK, run it with the new template, and check stderr. A profile can become stale after the project gains new content or features. The export plugin catches some known conflicts, but that check is not a replacement for a smoke test.
 
-To catch the drift before an export, call `BuildProfileLint.left_out_uses(["res://game"])` from a test: it reads your scripts and lists every use of a class the profile leaves out (in `disabled_classes`, or compiled out by a `disable_*` option), as `path:line uses Class (why)`. When a finding is a class the code now needs, regenerate the profile and rebuild the template. The plugin's own checks run with `godot --headless --path . -s tests/run.gd`.
+To catch the drift before an export, call `BuildProfileLint.left_out_uses(["res://game"], BuildProfileLint.PROFILE_PATH, {}, BuildProfileLint.unshipped())` from a test: it reads the scripts the export ships and lists every use of a class the profile leaves out (in `disabled_classes`, or compiled out by a `disable_*` option), as `path:line uses Class (why)`. `unshipped()` runs the analyzer again, as an export does, and returns what the export leaves out (nothing reaches it, or it is editor-only): such a script never meets the trimmed engine, so it is skipped. When a finding is a class the code now needs, regenerate the profile and rebuild the template. The plugin's own checks run with `godot --headless --path . -s tests/run.gd`.
 
 </details>
 
