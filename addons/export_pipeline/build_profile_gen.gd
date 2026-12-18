@@ -23,10 +23,10 @@
 ##
 ## Run: godot --headless --path . -s addons/export_pipeline/build_profile_gen.gd
 ##
-## Expected noise: loading scenes pulls in their scripts, and scripts that
-## reference autoloads fail to compile in this bare (-s) environment — the
-## resulting SCRIPT ERROR spam is harmless; class collection does not
-## depend on script compilation.
+## Loading scenes pulls in their scripts; the work runs in _initialize, after
+## the project's autoloads are registered, so scripts that name one compile
+## (in _init they did not: a page of SCRIPT ERRORs, harmless to the result but
+## a stop for a runner that fails at the first error).
 ##
 ## The profile is an over-approximation-by-construction on the keep side,
 ## but MUST still be validated by an actual template compile and a full
@@ -175,7 +175,10 @@ func _evidence_class(c: String, source := "") -> void:
 	_keep_class(c)
 
 
-func _init() -> void:
+# _initialize, not _init: the project's autoloads are registered by then. In _init a script that names one (a scene's
+# script that calls a game singleton) fails to compile when a scene is loaded below, and the run is a page of SCRIPT
+# ERRORs a runner that stops at the first one (godot-ci-kit's godot-run) cannot get through.
+func _initialize() -> void:
 	if not FileAccess.file_exists(REPORT_PATH):
 		push_error("[build_profile_gen] no report at %s; run the analyzer first" % REPORT_PATH)
 		quit(1)
